@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Procesamiento Lógico: Del Álgebra de Boole a la Suma Aritmética</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            lab: {
+              bg: '#090d16',
+              panel: '#111827',
+              card: '#161f33',
+              border: '#24324d',
+              one: '#34d399',     // Bit 1 lógico (Esmeralda brillante)
+              zero: '#475569',    // Bit 0 lógico (Pizarra apagado)
+              accent: '#38bdf8',  // Azul técnico (Cyan)
+              warn: '#fbbf24',    // Ámbar (Acarreo / Carry)
+              purple: '#a78bfa',  // Violeta (Ecuaciones / Álgebra)
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    /* Animación suave para cables activos con bit 1 */
+    @keyframes signalFlow {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+
+    .wire-0 {
+      stroke: #475569;
+      stroke-width: 2.5;
+      fill: none;
+      transition: stroke 0.25s ease, stroke-width 0.25s ease;
+    }
+
+    .wire-1 {
+      stroke: #34d399;
+      stroke-width: 3.5;
+      fill: none;
+      stroke-dasharray: 6 4;
+      animation: signalFlow 0.9s linear infinite;
+      filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.55));
+      transition: stroke 0.25s ease;
+    }
+
+    .wire-carry-1 {
+      stroke: #fbbf24;
+      stroke-width: 3.5;
+      fill: none;
+      stroke-dasharray: 6 4;
+      animation: signalFlow 0.9s linear infinite;
+      filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.6));
+    }
+
+    .gate-body {
+      fill: #161f33;
+      stroke: #38bdf8;
+      stroke-width: 2.2;
+      transition: all 0.25s ease;
+    }
+
+    .gate-active {
+      fill: #132a3e;
+      stroke: #34d399;
+      stroke-width: 2.8;
+      filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.3));
+    }
+
+    .gate-carry-active {
+      fill: #292214;
+      stroke: #fbbf24;
+      stroke-width: 2.8;
+      filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.3));
+    }
+
+    .bit-btn {
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .bit-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #24324d;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- CABECERA DIDÁCTICA -->
+  <header class="bg-lab-panel border-b border-lab-border sticky top-0 z-30 shadow-lg">
+    <div class="max-w-[1520px] mx-auto px-4 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span class="text-[11px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-sky-500/15 text-sky-400 border border-sky-500/30 font-semibold">
+            Fundamentos de Computación • 1º Ingeniería Matemática
+          </span>
+          <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
+            Sistemas Digitales Combinacionales
+          </span>
+        </div>
+        <h1 class="font-display text-lg sm:text-2xl font-bold text-white tracking-tight">
+          Procesamiento Lógico: <span class="text-sky-400">Del Álgebra de Boole a la Suma Aritmética</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+          Cómo los circuitos digitales realizan aritmética operando exclusivamente con funciones lógicas sobre bits (0 y 1)
+        </p>
+      </div>
+
+      <!-- SELECTOR DE MODO / PESTAÑAS PROGRESIVAS -->
+      <nav class="flex flex-wrap items-center gap-1.5 bg-lab-bg p-1.5 rounded-xl border border-lab-border" aria-label="Niveles de complejidad lógica">
+        <button id="tab-gates" onclick="switchMode('gates')" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer bg-sky-500 text-slate-950 shadow-sm">
+          1. Puertas Lógicas Básicas
+        </button>
+        <button id="tab-half" onclick="switchMode('half')" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-300 hover:bg-lab-card">
+          2. Semisumador (Half Adder)
+        </button>
+        <button id="tab-full" onclick="switchMode('full')" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-300 hover:bg-lab-card">
+          3. Sumador Completo (Full Adder)
+        </button>
+        <button id="tab-ripple" onclick="switchMode('ripple')" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-300 hover:bg-lab-card">
+          4. Sumador de 4 bits (Ripple-Carry)
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="max-w-[1520px] w-full mx-auto px-4 py-5 flex-grow flex flex-col gap-5">
+
+    <!-- BANNER EXPLICATIVO DEL NIVEL SELECCIONADO -->
+    <section class="bg-gradient-to-r from-lab-panel via-lab-card to-lab-panel border border-lab-border rounded-2xl p-4 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div class="flex items-start gap-3">
+        <div id="mode-badge" class="px-3 py-2 rounded-xl bg-sky-500/15 border border-sky-500/40 text-sky-400 font-mono font-bold text-xs shrink-0 mt-0.5">
+          NIVEL 1
+        </div>
+        <div>
+          <h2 id="mode-title" class="font-display font-bold text-base sm:text-lg text-white">
+            Semisumador (Half Adder) — Suma elemental de 2 bits (A + B)
+          </h2>
+          <p id="mode-desc" class="text-xs sm:text-sm text-slate-300 mt-0.5 leading-relaxed">
+            Un circuito digital no sabe «contar» ni «sumar» como un humano: únicamente evalúa funciones booleanas. Al sumar dos bits A y B, el bit de resultado <strong>S</strong> coincide exactamente con la función lógica <strong>XOR (⊕)</strong> y el bit de acarreo <strong>C</strong> con la función lógica <strong>AND (·)</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Leyenda visual de señales -->
+      <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono bg-lab-bg px-3.5 py-2 rounded-xl border border-lab-border shrink-0">
+        <span class="flex items-center gap-1.5 text-slate-400"><span class="w-4 h-0.5 bg-slate-500 inline-block"></span> Bit 0 (Bajo / 0V)</span>
+        <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-4 h-1 bg-emerald-400 rounded-full inline-block"></span> Bit 1 (Alto / Vcc)</span>
+        <span class="flex items-center gap-1.5 text-amber-400"><span class="w-4 h-1 bg-amber-400 rounded-full inline-block"></span> Acarreo 1 (Carry)</span>
+      </div>
+    </section>
+
+    <!-- ÁREA INTERACTIVA DE DOS COLUMNAS: CIRCUITO (IZQ) + ÁLGEBRA Y TABLA DE VERDAD (DER) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+      <!-- COLUMNA IZQUIERDA (7 cols): ENTRADAS INTERACTIVAS + DIAGRAMA DE PUERTAS LÓGICAS -->
+      <section class="xl:col-span-7 bg-lab-panel border border-lab-border rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col gap-4">
+
+        <!-- SELECTOR DE PUERTA LÓGICA (VISIBLE SOLO EN MODO 'gates') -->
+        <div id="gate-selector-bar" class="bg-lab-bg border border-lab-border rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-bold">Selecciona la Función Booleana / Puerta Lógica</span>
+            <span class="text-[11px] font-mono text-slate-400">Estándar IEEE / ANSI</span>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 font-mono">
+            <button onclick="selectGate('NOT')" id="gate-btn-NOT" class="gate-sel-btn py-2 px-2 rounded-lg border text-xs font-bold transition cursor-pointer">NOT</button>
+            <button onclick="selectGate('AND')" id="gate-btn-AND" class="gate-sel-btn py-2 px-2 rounded-lg border text-xs font-bold transition cursor-pointer">AND</button>
+            <button onclick="selectGate('OR')" id="gate-btn-OR" class="gate-sel-btn py-2 px-2 rounded-lg border text-xs font-bold transition cursor-pointer">OR</button>
+            <button onclick="selectGate('XOR')" id="gate-btn-XOR" class="gate-sel-btn py-2 px-2 rounded-lg border text-xs font-bold transition cursor-pointer">XOR</button>
+            <button onclick="selectGate('NAND')" id="gate-btn-NAND" class="gate-sel-btn py-2 px-2 rounded-lg border text-xs font-bold transition cursor-pointer">NAND</button>
+            <button onclick="selectGate('NOR')" id="gate-btn-NOR" class="gate-sel-btn py-2 px-2 rounded-lg border text-xs font-bold transition cursor-pointer">NOR</button>
+          </div>
+        </div>
+
+        <!-- Cabecera y Controles de Entrada -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-lab-border">
+          <div>
+            <span class="text-[11px] font-mono uppercase tracking-wider text-sky-400 font-bold">Entradas Binarias Interactivas</span>
+            <h3 class="font-display font-bold text-sm sm:text-base text-white">Pulsa los bits para conmutar entre 0 y 1</h3>
+          </div>
+
+          <!-- Botones de ejemplo rápido (visibles solo en modo Ripple-Carry 4 bits) -->
+          <div id="ripple-presets" class="hidden flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-mono text-slate-400 mr-1">Ejemplos:</span>
+            <button onclick="setRippleExample(5, 3)" class="px-2.5 py-1 rounded-lg bg-lab-card hover:bg-sky-500/20 text-sky-300 border border-lab-border text-xs font-mono transition cursor-pointer">5 + 3 = 8</button>
+            <button onclick="setRippleExample(12, 7)" class="px-2.5 py-1 rounded-lg bg-lab-card hover:bg-sky-500/20 text-sky-300 border border-lab-border text-xs font-mono transition cursor-pointer">12 + 7 = 19</button>
+            <button onclick="setRippleExample(15, 1)" class="px-2.5 py-1 rounded-lg bg-lab-card hover:bg-amber-500/20 text-amber-300 border border-lab-border text-xs font-mono transition cursor-pointer">15 + 1 (Cascada)</button>
+            <button onclick="setRippleExample(0, 0)" class="px-2.5 py-1 rounded-lg bg-lab-card hover:bg-slate-700 text-slate-300 border border-lab-border text-xs font-mono transition cursor-pointer">0 + 0</button>
+          </div>
+        </div>
+
+        <!-- PANEL DE CONMUTADORES DE ENTRADA (DINÁMICO SEGÚN MODO) -->
+        <div id="input-controls-container" class="bg-lab-bg border border-lab-border rounded-xl p-3.5">
+          <!-- Se rellena mediante JS -->
+        </div>
+
+        <!-- LIENZO ESQUEMÁTICO SVG DEL CIRCUITO LÓGICO -->
+        <div class="bg-lab-bg border border-lab-border rounded-xl p-3 sm:p-4 flex flex-col items-center justify-center relative overflow-hidden">
+          <div class="w-full flex items-center justify-between text-[11px] font-mono text-slate-400 mb-2">
+            <span id="schematic-label">Esquema Combinacional: 1 Puerta XOR + 1 Puerta AND</span>
+            <span id="schematic-hint" class="text-sky-400">Los cables iluminados transportan un 1 lógico</span>
+          </div>
+
+          <div id="svg-circuit-wrapper" class="w-full flex justify-center overflow-x-auto">
+            <!-- SVG dinámico generado por JS -->
+          </div>
+        </div>
+
+        <!-- RESULTADO ARITMÉTICO INTERPRETADO -->
+        <div id="arithmetic-interpretation" class="bg-lab-card border border-lab-border rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <!-- Interpretación binaria vs decimal en tiempo real -->
+        </div>
+
+      </section>
+
+      <!-- COLUMNA DERECHA (5 cols): ÁLGEBRA DE BOOLE Y TABLA DE VERDAD INTERACTIVA -->
+      <section class="xl:col-span-5 flex flex-col gap-5">
+
+        <!-- TARJETA 1: FUNDAMENTO MATEMÁTICO (ÁLGEBRA DE BOOLE) -->
+        <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-lab-border">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-purple-400 font-bold">Fundamento Matemático</span>
+              <h3 class="font-display font-bold text-base text-white">Ecuaciones del Álgebra de Boole</h3>
+            </div>
+            <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/30">
+              {0, 1}, +, ·, ¬, ⊕
+            </span>
+          </div>
+
+          <div id="boolean-equations-box" class="space-y-3 font-mono text-xs sm:text-sm">
+            <!-- Ecuaciones simbólicas y sustitución numérica en tiempo real -->
+          </div>
+        </div>
+
+        <!-- TARJETA 2: TABLA DE VERDAD INTERACTIVA -->
+        <div class="bg-lab-panel border border-lab-border rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-lab-border">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-bold">Comportamiento Exhaustivo</span>
+              <h3 id="truth-table-title" class="font-display font-bold text-base text-white">Tabla de Verdad del Semisumador</h3>
+            </div>
+            <span class="text-[11px] font-mono text-slate-400">Haz clic en cualquier fila para probarla</span>
+          </div>
+
+          <div class="overflow-x-auto border border-lab-border rounded-xl bg-lab-bg">
+            <table class="w-full text-center border-collapse font-mono text-xs" id="truth-table">
+              <!-- Cabecera y filas generadas por JS -->
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+
+    <!-- SECCIÓN DE SÍNTESIS CONCEPTUAL (JERARQUÍA DE ABSTRACCIÓN) -->
+    <footer class="bg-lab-panel border border-lab-border rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-3 pb-2 border-b border-lab-border">
+        <div>
+          <span class="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-bold">Síntesis Conceptual • De la Física al Software</span>
+          <h3 class="font-display font-bold text-base text-white">Jerarquía de Abstracción en un Computador</h3>
+        </div>
+        <span class="text-xs font-mono text-slate-400">Conexión directa con la ALU del procesador MIPS R2000</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Nivel 1 -->
+        <div class="bg-lab-card border border-lab-border rounded-xl p-3.5 relative">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-mono font-bold text-slate-300">1. NIVEL FÍSICO</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">Electrónica</span>
+          </div>
+          <div class="font-display font-bold text-sm text-white mb-1">Voltajes Alto / Bajo</div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Transistores CMOS actúan como interruptores microscópicos que dejan pasar o cortan la corriente eléctrica (ej. 0 V vs. 1,2 V).
+          </p>
+        </div>
+
+        <!-- Nivel 2 -->
+        <div class="bg-lab-card border border-emerald-500/40 rounded-xl p-3.5 relative">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-mono font-bold text-emerald-400">2. NIVEL LÓGICO</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Álgebra de Boole</span>
+          </div>
+          <div class="font-display font-bold text-sm text-white mb-1">Bits (0/1) y Puertas Lógicas</div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Los voltajes se abstraen como bits <span class="font-mono text-emerald-300">0</span> y <span class="font-mono text-emerald-300">1</span>. Puertas <strong>AND, OR, NOT y XOR</strong> implementan funciones booleanas puras.
+          </p>
+        </div>
+
+        <!-- Nivel 3 -->
+        <div class="bg-lab-card border border-sky-500/40 rounded-xl p-3.5 relative">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-mono font-bold text-sky-400">3. NIVEL ARITMÉTICO</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">ALU 32 bits</span>
+          </div>
+          <div class="font-display font-bold text-sm text-white mb-1">Sumadores en Cascada</div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Encadenando 32 <em>Full Adders</em> como el de esta simulación se construye el sumador de 32 bits de la <strong>ALU del MIPS R2000</strong> (<span class="font-mono text-sky-300">add</span>, <span class="font-mono text-sky-300">sub</span>).
+          </p>
+        </div>
+
+        <!-- Nivel 4 -->
+        <div class="bg-lab-card border border-purple-500/40 rounded-xl p-3.5 relative">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-mono font-bold text-purple-400">4. NIVEL PROGRAMA</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">Von Neumann</span>
+          </div>
+          <div class="font-display font-bold text-sm text-white mb-1">Datos e Instrucciones</div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Esas mismas cadenas de bits se interpretan como números enteros, caracteres de texto o instrucciones ejecutables en memoria RAM.
+          </p>
+        </div>
+      </div>
+    </footer>
+
+  </main>
+
+  <script>
+    /**
+     * APLICACIÓN EDUCATIVA INTERACTIVA: PROCESAMIENTO LÓGICO Y SUMADORES BINARIOS
+     * Asignatura: Fundamentos de Computación (1º Grado en Ingeniería Matemática)
+     */
+
+    // --- ESTADO GLOBAL DE LA SIMULACIÓN ---
+    const appState = {
+      mode: 'gates', // 'gates' | 'half' | 'full' | 'ripple'
+      selectedGate: 'AND', // 'NOT' | 'AND' | 'OR' | 'XOR' | 'NAND' | 'NOR'
+      // Entradas para Puertas Básicas, Half Adder y Full Adder
+      a: 1,
+      b: 1,
+      cin: 0,
+      // Entradas para Sumador de 4 bits (Ripple-Carry): arrays [bit0 (LSB), bit1, bit2, bit3 (MSB)]
+      bitsA: [1, 0, 1, 0], // 5 en decimal (0101)
+      bitsB: [1, 1, 0, 0], // 3 en decimal (0011)
+      selectedBitIndex: 0  // Bit inspeccionado en detalle en modo Ripple-Carry (0..3)
+    };
+
+    // --- CATÁLOGO DIDÁCTICO DE PUERTAS LÓGICAS BÁSICAS ---
+    const GATES_INFO = {
+      NOT: {
+        name: 'Inversor Lógico (NOT)',
+        inputs: 1,
+        expr: 'Y = ¬A  (o  Ā)',
+        evalFn: (a) => Logic.NOT(a),
+        summary: 'Invierte el estado lógico de la única entrada: transforma un 0 en 1 y un 1 en 0.',
+        lawTitle: 'Ley de Involución (Doble Negación)',
+        lawFormula: '¬(¬A) = A   |   A + ¬A = 1   |   A · ¬A = 0',
+        analogy: 'Interruptor normalmente cerrado (NC): si no pulsas A (0), la corriente pasa (1); al pulsar A (1), el circuito se abre (0).',
+        didacticNote: 'La puerta NOT permite construir el Complemento a 1 de un número binario invirtiendo todos sus bits, paso previo indispensable para restar en la ALU.'
+      },
+      AND: {
+        name: 'Conjunción Lógica (AND)',
+        inputs: 2,
+        expr: 'Y = A · B  (o  A ∧ B)',
+        evalFn: (a, b) => Logic.AND(a, b),
+        summary: 'La salida es 1 únicamente cuando todas las entradas (A y B) valen 1 simultáneamente.',
+        lawTitle: 'Elemento Neutro, Dominación e Idempotencia',
+        lawFormula: 'A · 1 = A   |   A · 0 = 0   |   A · A = A',
+        analogy: 'Dos interruptores A y B conectados en SERIE: la bombilla de salida solo se enciende si ambos interruptores están cerrados a la vez.',
+        didacticNote: 'En los sumadores binarios (pestañas 2, 3 y 4), la puerta AND detecta exactamente cuándo se produce un acarreo (1 + 1 = 10₂).'
+      },
+      OR: {
+        name: 'Disyunción Inclusiva (OR)',
+        inputs: 2,
+        expr: 'Y = A + B  (o  A ∨ B)',
+        evalFn: (a, b) => Logic.OR(a, b),
+        summary: 'La salida es 1 si al menos una de las entradas (A o B, o ambas) toma el valor 1.',
+        lawTitle: 'Elemento Neutro, Dominación e Idempotencia',
+        lawFormula: 'A + 0 = A   |   A + 1 = 1   |   A + A = A',
+        analogy: 'Dos interruptores A y B conectados en PARALELO: basta con cerrar cualquiera de los dos para que la corriente llegue a la salida.',
+        didacticNote: 'En el Sumador Completo (pestaña 3), la puerta OR combina el acarreo generado (A·B) y el acarreo propagado (Cin·(A⊕B)) para producir Cout.'
+      },
+      XOR: {
+        name: 'Disyunción Exclusiva (XOR)',
+        inputs: 2,
+        expr: 'Y = A ⊕ B = (A · ¬B) + (¬A · B)',
+        evalFn: (a, b) => Logic.XOR(a, b),
+        summary: 'La salida es 1 cuando las dos entradas son distintas entre sí (detector de desigualdad o suma módulo 2).',
+        lawTitle: 'Propiedades de Cancelación e Identidad',
+        lawFormula: 'A ⊕ 0 = A   |   A ⊕ 1 = ¬A   |   A ⊕ A = 0',
+        analogy: 'Conmutador de escalera con dos interruptores: cambiar cualquiera de los dos invierte el estado encendido/apagado de la luz.',
+        didacticNote: 'Es el corazón de la suma aritmética binaria: 0⊕0=0, 0⊕1=1, 1⊕0=1 y 1⊕1=0 (calcula directamente el bit de suma S).'
+      },
+      NAND: {
+        name: 'Conjunción Negada (NAND)',
+        inputs: 2,
+        expr: 'Y = ¬(A · B) = ¬A + ¬B',
+        evalFn: (a, b) => Logic.NOT(Logic.AND(a, b)),
+        summary: 'Equivale a una puerta AND seguida de una inversión (círculo en salida): da 0 solo cuando ambas entradas son 1.',
+        lawTitle: 'Primera Ley de De Morgan y Universalidad',
+        lawFormula: '¬(A · B) = ¬A + ¬B   (Puerta Universal)',
+        analogy: 'Dos interruptores en serie que cortocircuitan la salida a tierra cuando ambos se cierran; en cualquier otro caso la salida es 1.',
+        didacticNote: 'La puerta NAND es funcionalmente completa (universal): cualquier circuito lógico complejo, incluida toda una CPU, puede construirse solo con puertas NAND.'
+      },
+      NOR: {
+        name: 'Disyunción Negada (NOR)',
+        inputs: 2,
+        expr: 'Y = ¬(A + B) = ¬A · ¬B',
+        evalFn: (a, b) => Logic.NOT(Logic.OR(a, b)),
+        summary: 'Equivale a una puerta OR seguida de una inversión: la salida es 1 únicamente cuando todas las entradas son 0.',
+        lawTitle: 'Segunda Ley de De Morgan y Universalidad',
+        lawFormula: '¬(A + B) = ¬A · ¬B   (Puerta Universal)',
+        analogy: 'La salida solo permanece activa (1) mientras ningún interruptor sea pulsado; pulsar A o B apaga la salida (0).',
+        didacticNote: 'Al igual que NAND, la puerta NOR es universal y resulta clave para detectar si todos los bits de un registro valen cero (bandera Zero de la ALU).'
+      }
+    };
+
+    // --- FUNCIONES LÓGICAS PURAS (ÁLGEBRA DE BOOLE) ---
+    const Logic = {
+      AND: (x, y) => (x & y),
+      OR:  (x, y) => (x | y),
+      XOR: (x, y) => (x ^ y),
+      NOT: (x)    => (x === 0 ? 1 : 0),
+
+      halfAdder(a, b) {
+        const s = Logic.XOR(a, b);
+        const c = Logic.AND(a, b);
+        return { a, b, s, c };
+      },
+
+      fullAdder(a, b, cin) {
+        const xor1 = Logic.XOR(a, b);      // A ⊕ B
+        const s    = Logic.XOR(xor1, cin); // (A ⊕ B) ⊕ Cin
+        const and1 = Logic.AND(a, b);      // A · B (acarreo generado)
+        const and2 = Logic.AND(cin, xor1); // Cin · (A ⊕ B) (acarreo propagado)
+        const cout = Logic.OR(and1, and2); // Cout = (A · B) + (Cin · (A ⊕ B))
+        return { a, b, cin, xor1, s, and1, and2, cout };
+      },
+
+      rippleAdder4(bitsA, bitsB) {
+        const stages = [];
+        let carry = 0;
+        for (let i = 0; i < 4; i++) {
+          const fa = Logic.fullAdder(bitsA[i], bitsB[i], carry);
+          stages.push({ index: i, ...fa });
+          carry = fa.cout;
+        }
+        const decA = bitsA[0] + bitsA[1]*2 + bitsA[2]*4 + bitsA[3]*8;
+        const decB = bitsB[0] + bitsB[1]*2 + bitsB[2]*4 + bitsB[3]*8;
+        const sum4 = stages.map(st => st.s);
+        const decTotal = decA + decB;
+        return { stages, cout: carry, sum4, decA, decB, decTotal };
+      }
+    };
+
+    // --- CAMBIO DE PESTAÑA / NIVEL ---
+    function switchMode(newMode) {
+      appState.mode = newMode;
+
+      // Actualizar estilos de pestañas
+      const tabs = {
+        gates: document.getElementById('tab-gates'),
+        half: document.getElementById('tab-half'),
+        full: document.getElementById('tab-full'),
+        ripple: document.getElementById('tab-ripple')
+      };
+
+      Object.entries(tabs).forEach(([key, el]) => {
+        if (key === newMode) {
+          el.className = 'tab-btn px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer bg-sky-500 text-slate-950 shadow-sm';
+        } else {
+          el.className = 'tab-btn px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-300 hover:bg-lab-card';
+        }
+      });
+
+      // Mostrar/ocultar selector de puertas básicas y presets del sumador de 4 bits
+      document.getElementById('gate-selector-bar').classList.toggle('hidden', newMode !== 'gates');
+      document.getElementById('ripple-presets').classList.toggle('hidden', newMode !== 'ripple');
+
+      // Actualizar textos del banner didáctico
+      const badge = document.getElementById('mode-badge');
+      const title = document.getElementById('mode-title');
+      const desc  = document.getElementById('mode-desc');
+
+      if (newMode === 'gates') {
+        badge.textContent = 'NIVEL 1';
+        title.textContent = 'Puertas Lógicas Básicas — Los ladrillos elementales del Álgebra de Boole';
+        desc.innerHTML = 'Todo procesador digital opera aplicando funciones booleanas sobre señales binarias (<strong>0</strong> y <strong>1</strong>). Explora las puertas <strong>NOT, AND, OR, XOR, NAND y NOR</strong>, observa su símbolo estándar IEEE/ANSI y comprueba cómo se evalúa su tabla de verdad en tiempo real.';
+      } else if (newMode === 'half') {
+        badge.textContent = 'NIVEL 2';
+        title.textContent = 'Semisumador (Half Adder) — Suma elemental de 2 bits (A + B)';
+        desc.innerHTML = 'Un circuito digital no sabe «sumar» números como un humano: evalúa funciones booleanas. Al sumar dos bits A y B, el bit de resultado <strong>S</strong> equivale exactamente a la puerta lógica <strong>XOR (⊕)</strong> y el bit de acarreo <strong>C</strong> equivale a la puerta lógica <strong>AND (·)</strong>.';
+      } else if (newMode === 'full') {
+        badge.textContent = 'NIVEL 3';
+        title.textContent = 'Sumador Completo (Full Adder) — Suma de 3 bits con acarreo de entrada (A + B + Cin)';
+        desc.innerHTML = 'Para sumar números de varios bits necesitamos aceptar un acarreo previo (<strong>Cin</strong>). Combinando <strong>dos puertas XOR, dos AND y una OR</strong> logramos sumar tres bits a la vez y producir la suma <strong>S</strong> y el nuevo acarreo de salida <strong>Cout</strong>.';
+      } else {
+        badge.textContent = 'NIVEL 4';
+        title.textContent = 'Sumador de 4 bits (Ripple-Carry Adder) — Aritmética entera mediante encadenamiento lógico';
+        desc.innerHTML = 'Conectando cuatro <em>Full Adders</em> en cascada (donde el acarreo de salida <strong>Cout</strong> de cada etapa entra como <strong>Cin</strong> en la siguiente), el procesador suma enteros de 4 bits. Haz clic en cualquier etapa (Bit 0 a Bit 3) para inspeccionar su bloque lógico interno.';
+      }
+
+      renderAll();
+    }
+
+    function selectGate(gateKey) {
+      appState.selectedGate = gateKey;
+      renderAll();
+    }
+
+    // --- HANDLERS DE INTERACCIÓN ---
+    function toggleSingleBit(key) {
+      appState[key] = appState[key] === 0 ? 1 : 0;
+      renderAll();
+    }
+
+    function setInputsFromTable(a, b, cin = 0) {
+      appState.a = a;
+      appState.b = b;
+      appState.cin = cin;
+      renderAll();
+    }
+
+    function toggleRippleBit(operand, bitIndex) {
+      if (operand === 'A') {
+        appState.bitsA[bitIndex] = appState.bitsA[bitIndex] === 0 ? 1 : 0;
+      } else {
+        appState.bitsB[bitIndex] = appState.bitsB[bitIndex] === 0 ? 1 : 0;
+      }
+      appState.selectedBitIndex = bitIndex;
+      renderAll();
+    }
+
+    function setRippleExample(numA, numB) {
+      for (let i = 0; i < 4; i++) {
+        appState.bitsA[i] = (numA >> i) & 1;
+        appState.bitsB[i] = (numB >> i) & 1;
+      }
+      renderAll();
+    }
+
+    function selectRippleStage(idx) {
+      appState.selectedBitIndex = idx;
+      renderAll();
+    }
+
+    // --- RENDERIZADO DE CONTROLES DE ENTRADA ---
+    function renderInputControls() {
+      const container = document.getElementById('input-controls-container');
+
+      if (appState.mode === 'gates') {
+        // Actualizar estilo de botones de selección de puerta
+        Object.keys(GATES_INFO).forEach(gKey => {
+          const btn = document.getElementById(`gate-btn-${gKey}`);
+          if (!btn) return;
+          if (gKey === appState.selectedGate) {
+            btn.className = 'gate-sel-btn py-2 px-2 rounded-lg border text-xs font-bold transition cursor-pointer bg-emerald-500 text-slate-950 border-emerald-300 shadow-sm';
+          } else {
+            btn.className = 'gate-sel-btn py-2 px-2 rounded-lg border text-xs font-bold transition cursor-pointer bg-lab-card text-slate-300 border-lab-border hover:border-sky-400';
+          }
+        });
+
+        const gateMeta = GATES_INFO[appState.selectedGate];
+        if (gateMeta.inputs === 1) {
+          container.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              ${renderSingleSwitchCard('a', 'Entrada única A', appState.a, 'Variable lógica de entrada (1 bit)')}
+              <div class="bg-lab-card/60 border border-dashed border-lab-border rounded-xl p-3 text-xs text-slate-400">
+                <span class="text-sky-400 font-mono font-bold block mb-0.5">Operador Unario (1 entrada)</span>
+                La puerta <strong class="text-slate-200">NOT</strong> solo recibe una señal de entrada <span class="font-mono text-sky-300">A</span> y devuelve su complemento lógico <span class="font-mono text-emerald-300">¬A</span>.
+              </div>
+            </div>
+          `;
+        } else {
+          container.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${renderSingleSwitchCard('a', 'Bit de entrada A', appState.a, 'Primera variable booleana')}
+              ${renderSingleSwitchCard('b', 'Bit de entrada B', appState.b, 'Segunda variable booleana')}
+            </div>
+          `;
+        }
+      } else if (appState.mode === 'half' || appState.mode === 'full') {
+        const showCin = appState.mode === 'full';
+        container.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-${showCin ? '3' : '2'} gap-3">
+            ${renderSingleSwitchCard('a', 'Bit de entrada A', appState.a, 'Primer operando binario')}
+            ${renderSingleSwitchCard('b', 'Bit de entrada B', appState.b, 'Segundo operando binario')}
+            ${showCin ? renderSingleSwitchCard('cin', 'Acarreo de entrada Cin', appState.cin, 'Carry procedente de etapa previa') : ''}
+          </div>
+        `;
+      } else {
+        const res = Logic.rippleAdder4(appState.bitsA, appState.bitsB);
+        container.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Operando A (4 bits) -->
+            <div class="bg-lab-card border border-lab-border rounded-xl p-3">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-mono font-bold text-sky-400">Operando A (4 bits)</span>
+                <span class="text-xs font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                  Decimal: <strong>${res.decA}</strong>
+                </span>
+              </div>
+              <div class="grid grid-cols-4 gap-2 text-center font-mono">
+                ${[3, 2, 1, 0].map(bitIdx => {
+                  const val = appState.bitsA[bitIdx];
+                  const activeCls = val === 1
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-sm shadow-emerald-500/20'
+                    : 'bg-lab-bg border-slate-700 text-slate-400 hover:border-slate-500';
+                  return `
+                    <div>
+                      <div class="text-[10px] text-slate-400 mb-1">A<sub>${bitIdx}</sub> (2<sup>${bitIdx}</sup>)</div>
+                      <button onclick="toggleRippleBit('A', ${bitIdx})" class="bit-btn w-full py-2 rounded-lg border font-bold text-base cursor-pointer ${activeCls}">
+                        ${val}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Operando B (4 bits) -->
+            <div class="bg-lab-card border border-lab-border rounded-xl p-3">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-mono font-bold text-sky-400">Operando B (4 bits)</span>
+                <span class="text-xs font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                  Decimal: <strong>${res.decB}</strong>
+                </span>
+              </div>
+              <div class="grid grid-cols-4 gap-2 text-center font-mono">
+                ${[3, 2, 1, 0].map(bitIdx => {
+                  const val = appState.bitsB[bitIdx];
+                  const activeCls = val === 1
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-sm shadow-emerald-500/20'
+                    : 'bg-lab-bg border-slate-700 text-slate-400 hover:border-slate-500';
+                  return `
+                    <div>
+                      <div class="text-[10px] text-slate-400 mb-1">B<sub>${bitIdx}</sub> (2<sup>${bitIdx}</sup>)</div>
+                      <button onclick="toggleRippleBit('B', ${bitIdx})" class="bit-btn w-full py-2 rounded-lg border font-bold text-base cursor-pointer ${activeCls}">
+                        ${val}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderSingleSwitchCard(key, label, value, subtitle) {
+      const isOne = value === 1;
+      const btnStyle = isOne
+        ? 'bg-emerald-500 text-slate-950 border-emerald-300 shadow-lg shadow-emerald-500/25'
+        : 'bg-lab-card text-slate-300 border-slate-600 hover:border-sky-400';
+      const voltageText = isOne ? 'Nivel Alto — 5V (1 lógico)' : 'Nivel Bajo — 0V (0 lógico)';
+
+      return `
+        <div class="bg-lab-card border border-lab-border rounded-xl p-3 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-mono font-bold text-sm text-white">${label}</div>
+            <div class="text-[11px] text-slate-400">${subtitle}</div>
+            <div class="text-[10px] font-mono mt-1 ${isOne ? 'text-emerald-400' : 'text-slate-500'}">${voltageText}</div>
+          </div>
+          <button onclick="toggleSingleBit('${key}')" class="bit-btn w-14 h-14 rounded-xl border-2 font-mono font-extrabold text-2xl flex items-center justify-center cursor-pointer shrink-0 ${btnStyle}">
+            ${value}
+          </button>
+        </div>
+      `;
+    }
+
+    // --- RENDERIZADO DE DIAGRAMAS SVG DINÁMICOS ---
+    function renderSchematic() {
+      const wrapper = document.getElementById('svg-circuit-wrapper');
+      const labelEl = document.getElementById('schematic-label');
+
+      if (appState.mode === 'gates') {
+        const gKey = appState.selectedGate;
+        const meta = GATES_INFO[gKey];
+        const out = meta.inputs === 1 ? meta.evalFn(appState.a) : meta.evalFn(appState.a, appState.b);
+        labelEl.textContent = `Símbolo Lógico IEEE / ANSI: ${meta.name} (${meta.expr})`;
+        wrapper.innerHTML = buildSingleGateSVG(gKey, appState.a, appState.b, out);
+      } else if (appState.mode === 'half') {
+        labelEl.textContent = 'Esquema Combinacional: 1 Puerta XOR (Suma) + 1 Puerta AND (Acarreo)';
+        const { a, b, s, c } = Logic.halfAdder(appState.a, appState.b);
+        wrapper.innerHTML = buildHalfAdderSVG(a, b, s, c);
+      } else if (appState.mode === 'full') {
+        labelEl.textContent = 'Esquema Combinacional: 2 Puertas XOR + 2 Puertas AND + 1 Puerta OR';
+        const fa = Logic.fullAdder(appState.a, appState.b, appState.cin);
+        wrapper.innerHTML = buildFullAdderSVG(fa);
+      } else {
+        labelEl.textContent = 'Encadenamiento en Cascada (Ripple-Carry): 4 Bloques Full Adder Conectados';
+        const res = Logic.rippleAdder4(appState.bitsA, appState.bitsB);
+        wrapper.innerHTML = buildRippleAdderSVG(res);
+      }
+    }
+
+    function wireCls(bit, isCarry = false) {
+      if (bit === 1) return isCarry ? 'wire-carry-1' : 'wire-1';
+      return 'wire-0';
+    }
+
+    function bitBadgeSVG(x, y, bit, isCarry = false) {
+      const bg = bit === 1 ? (isCarry ? '#fbbf24' : '#34d399') : '#1e293b';
+      const fg = bit === 1 ? '#090d16' : '#94a3b8';
+      const stroke = bit === 1 ? bg : '#475569';
+      return `
+        <g transform="translate(${x}, ${y})">
+          <rect x="-11" y="-10" width="22" height="20" rx="5" fill="${bg}" stroke="${stroke}" stroke-width="1.5" />
+          <text x="0" y="4" text-anchor="middle" fill="${fg}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">${bit}</text>
+        </g>
+      `;
+    }
+
+    // SVG 0: PUERTAS LÓGICAS BÁSICAS (NOT, AND, OR, XOR, NAND, NOR)
+    function buildSingleGateSVG(gateKey, a, b, out) {
+      let gateShapeSVG = '';
+      let wiresAndInputsSVG = '';
+      let outStartX = 365;
+
+      if (gateKey === 'NOT') {
+        // Entrada única centrada en y = 125
+        wiresAndInputsSVG = `
+          <text x="52" y="130" fill="#38bdf8" font-family="JetBrains Mono" font-size="16" font-weight="700">A</text>
+          ${bitBadgeSVG(86, 125, a)}
+          <line x1="102" y1="125" x2="255" y2="125" class="${wireCls(a)}" />
+        `;
+        // Triángulo inversor + burbuja de negación
+        gateShapeSVG = `
+          <g transform="translate(255, 80)">
+            <polygon points="0,0 88,45 0,90" class="gate-body ${out ? 'gate-active' : ''}" />
+            <circle cx="97" cy="45" r="8.5" class="gate-body ${out ? 'gate-active' : ''}" />
+            <text x="34" y="49" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="13" font-weight="700">NOT</text>
+          </g>
+        `;
+        outStartX = 361;
+      } else {
+        // Dos entradas: A en y = 92, B en y = 158
+        wiresAndInputsSVG = `
+          <text x="52" y="97" fill="#38bdf8" font-family="JetBrains Mono" font-size="16" font-weight="700">A</text>
+          ${bitBadgeSVG(86, 92, a)}
+          <line x1="102" y1="92" x2="258" y2="92" class="${wireCls(a)}" />
+
+          <text x="52" y="163" fill="#38bdf8" font-family="JetBrains Mono" font-size="16" font-weight="700">B</text>
+          ${bitBadgeSVG(86, 158, b)}
+          <line x1="102" y1="158" x2="258" y2="158" class="${wireCls(b)}" />
+        `;
+
+        if (gateKey === 'AND' || gateKey === 'NAND') {
+          const hasBubble = gateKey === 'NAND';
+          gateShapeSVG = `
+            <g transform="translate(255, 75)">
+              <path d="M 0 0 L 52 0 A 50 50 0 0 1 52 100 L 0 100 Z" class="gate-body ${out ? 'gate-active' : ''}" />
+              ${hasBubble ? `<circle cx="110" cy="50" r="8.5" class="gate-body ${out ? 'gate-active' : ''}" />` : ''}
+              <text x="45" y="54" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="14" font-weight="700">${gateKey}</text>
+            </g>
+          `;
+          outStartX = hasBubble ? 374 : 357;
+        } else if (gateKey === 'OR' || gateKey === 'NOR') {
+          const hasBubble = gateKey === 'NOR';
+          gateShapeSVG = `
+            <g transform="translate(250, 75)">
+              <path d="M 0 0 Q 22 50 0 100 Q 68 100 108 50 Q 68 0 0 0 Z" class="gate-body ${out ? 'gate-active' : ''}" />
+              ${hasBubble ? `<circle cx="116" cy="50" r="8.5" class="gate-body ${out ? 'gate-active' : ''}" />` : ''}
+              <text x="50" y="54" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="14" font-weight="700">${gateKey}</text>
+            </g>
+          `;
+          outStartX = hasBubble ? 375 : 358;
+        } else if (gateKey === 'XOR') {
+          gateShapeSVG = `
+            <g transform="translate(255, 75)">
+              <path d="M -12 0 Q 10 50 -12 100" fill="none" stroke="${out ? '#34d399' : '#38bdf8'}" stroke-width="2.8" />
+              <path d="M 0 0 Q 22 50 0 100 Q 68 100 108 50 Q 68 0 0 0 Z" class="gate-body ${out ? 'gate-active' : ''}" />
+              <text x="50" y="54" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="14" font-weight="700">XOR</text>
+            </g>
+          `;
+          outStartX = 363;
+        }
+      }
+
+      return `
+        <svg viewBox="0 0 640 245" class="w-full max-w-[640px] h-auto select-none">
+          ${wiresAndInputsSVG}
+          ${gateShapeSVG}
+
+          <!-- Cable y Etiqueta de Salida Y -->
+          <line x1="${outStartX}" y1="125" x2="500" y2="125" class="${wireCls(out)}" />
+          ${bitBadgeSVG(516, 125, out)}
+          <text x="542" y="122" fill="${out ? '#34d399' : '#94a3b8'}" font-family="JetBrains Mono" font-size="15" font-weight="700">Y = ${out}</text>
+          <text x="542" y="139" fill="#94a3b8" font-family="Inter" font-size="10.5">${out ? 'Salida Alta (5V)' : 'Salida Baja (0V)'}</text>
+        </svg>
+      `;
+    }
+
+    // SVG 1: HALF ADDER
+    function buildHalfAdderSVG(a, b, s, c) {
+      return `
+        <svg viewBox="0 0 640 270" class="w-full max-w-[640px] h-auto select-none">
+          <!-- Etiquetas Entradas -->
+          <text x="28" y="75" fill="#38bdf8" font-family="JetBrains Mono" font-size="14" font-weight="700">A</text>
+          ${bitBadgeSVG(56, 70, a)}
+          <text x="28" y="185" fill="#38bdf8" font-family="JetBrains Mono" font-size="14" font-weight="700">B</text>
+          ${bitBadgeSVG(56, 180, b)}
+
+          <!-- Cables desde A -->
+          <path d="M 70 70 L 245 70" class="${wireCls(a)}" />
+          <circle cx="140" cy="70" r="4.5" fill="${a ? '#34d399' : '#475569'}" />
+          <path d="M 140 70 L 140 175 L 245 175" class="${wireCls(a)}" />
+
+          <!-- Cables desde B -->
+          <path d="M 70 180 L 110 180 L 110 100 L 245 100" class="${wireCls(b)}" />
+          <circle cx="110" cy="180" r="4.5" fill="${b ? '#34d399' : '#475569'}" />
+          <path d="M 110 180 L 110 205 L 245 205" class="${wireCls(b)}" />
+
+          <!-- PUERTA XOR (SUMA S) -->
+          <g transform="translate(245, 52)">
+            <path d="M -8 4 Q 6 33 -8 62" fill="none" stroke="${s ? '#34d399' : '#38bdf8'}" stroke-width="2.5" />
+            <path d="M 0 4 Q 14 33 0 62 Q 48 62 78 33 Q 48 4 0 4 Z" class="gate-body ${s ? 'gate-active' : ''}" />
+            <text x="36" y="37" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="12" font-weight="700">XOR</text>
+            <text x="36" y="-8" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="10">A ⊕ B</text>
+          </g>
+
+          <!-- PUERTA AND (ACARREO C) -->
+          <g transform="translate(245, 160)">
+            <path d="M 0 0 L 38 0 A 30 30 0 0 1 38 60 L 0 60 Z" class="gate-body ${c ? 'gate-carry-active' : ''}" />
+            <text x="32" y="34" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="12" font-weight="700">AND</text>
+            <text x="34" y="76" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="10">A · B</text>
+          </g>
+
+          <!-- Cables de Salida -->
+          <path d="M 323 85 L 470 85" class="${wireCls(s)}" />
+          ${bitBadgeSVG(485, 85, s)}
+          <text x="510" y="83" fill="#34d399" font-family="JetBrains Mono" font-size="13" font-weight="700">S (Suma)</text>
+          <text x="510" y="99" fill="#94a3b8" font-family="Inter" font-size="10">Bit de resultado (2⁰)</text>
+
+          <path d="M 313 190 L 470 190" class="${wireCls(c, true)}" />
+          ${bitBadgeSVG(485, 190, c, true)}
+          <text x="510" y="188" fill="#fbbf24" font-family="JetBrains Mono" font-size="13" font-weight="700">C (Carry)</text>
+          <text x="510" y="204" fill="#94a3b8" font-family="Inter" font-size="10">Acarreo a bit superior (2¹)</text>
+        </svg>
+      `;
+    }
+
+    // SVG 2: FULL ADDER
+    function buildFullAdderSVG(fa) {
+      const { a, b, cin, xor1, s, and1, and2, cout } = fa;
+      return `
+        <svg viewBox="0 0 740 330" class="w-full max-w-[740px] h-auto select-none">
+          <!-- ENTRADAS -->
+          <text x="20" y="65" fill="#38bdf8" font-family="JetBrains Mono" font-size="13" font-weight="700">A</text>
+          ${bitBadgeSVG(46, 60, a)}
+
+          <text x="20" y="125" fill="#38bdf8" font-family="JetBrains Mono" font-size="13" font-weight="700">B</text>
+          ${bitBadgeSVG(46, 120, b)}
+
+          <text x="14" y="255" fill="#fbbf24" font-family="JetBrains Mono" font-size="13" font-weight="700">Cin</text>
+          ${bitBadgeSVG(46, 250, cin, true)}
+
+          <!-- CABLES A y B hacia XOR1 y AND1 -->
+          <path d="M 60 60 L 165 60" class="${wireCls(a)}" />
+          <circle cx="105" cy="60" r="4" fill="${a ? '#34d399' : '#475569'}" />
+          <path d="M 105 60 L 105 265 L 330 265" class="${wireCls(a)}" />
+
+          <path d="M 60 120 L 85 120 L 85 88 L 165 88" class="${wireCls(b)}" />
+          <circle cx="85" cy="120" r="4" fill="${b ? '#34d399' : '#475569'}" />
+          <path d="M 85 120 L 85 295 L 330 295" class="${wireCls(b)}" />
+
+          <!-- PUERTA XOR 1 (A ⊕ B) -->
+          <g transform="translate(165, 44)">
+            <path d="M -7 3 Q 5 30 -7 57" fill="none" stroke="${xor1 ? '#34d399' : '#38bdf8'}" stroke-width="2.2" />
+            <path d="M 0 3 Q 12 30 0 57 Q 42 57 68 30 Q 42 3 0 3 Z" class="gate-body ${xor1 ? 'gate-active' : ''}" />
+            <text x="32" y="34" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="11" font-weight="700">XOR1</text>
+          </g>
+
+          <!-- Cable intermedio xor1 = A ⊕ B -->
+          <path d="M 233 74 L 365 74" class="${wireCls(xor1)}" />
+          ${bitBadgeSVG(278, 56, xor1)}
+          <text x="278" y="38" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9.5">A⊕B</text>
+          <circle cx="305" cy="74" r="4" fill="${xor1 ? '#34d399' : '#475569'}" />
+          <path d="M 305 74 L 305 172 L 330 172" class="${wireCls(xor1)}" />
+
+          <!-- CABLE Cin hacia XOR2 y AND2 -->
+          <path d="M 60 250 L 265 250 L 265 102 L 365 102" class="${wireCls(cin, true)}" />
+          <circle cx="265" cy="202" r="4" fill="${cin ? '#fbbf24' : '#475569'}" />
+          <path d="M 265 202 L 330 202" class="${wireCls(cin, true)}" />
+
+          <!-- PUERTA XOR 2 (S = (A ⊕ B) ⊕ Cin) -->
+          <g transform="translate(365, 58)">
+            <path d="M -7 3 Q 5 30 -7 57" fill="none" stroke="${s ? '#34d399' : '#38bdf8'}" stroke-width="2.2" />
+            <path d="M 0 3 Q 12 30 0 57 Q 42 57 68 30 Q 42 3 0 3 Z" class="gate-body ${s ? 'gate-active' : ''}" />
+            <text x="32" y="34" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="11" font-weight="700">XOR2</text>
+          </g>
+
+          <!-- SALIDA S -->
+          <path d="M 433 88 L 615 88" class="${wireCls(s)}" />
+          ${bitBadgeSVG(630, 88, s)}
+          <text x="652" y="86" fill="#34d399" font-family="JetBrains Mono" font-size="13" font-weight="700">S (Suma)</text>
+          <text x="652" y="101" fill="#94a3b8" font-family="Inter" font-size="10">Resultado bit</text>
+
+          <!-- PUERTA AND 2 (Cin · (A ⊕ B)) -->
+          <g transform="translate(330, 162)">
+            <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" class="gate-body ${and2 ? 'gate-carry-active' : ''}" />
+            <text x="27" y="29" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="10.5" font-weight="700">AND</text>
+          </g>
+
+          <!-- PUERTA AND 1 (A · B) -->
+          <g transform="translate(330, 255)">
+            <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" class="gate-body ${and1 ? 'gate-carry-active' : ''}" />
+            <text x="27" y="29" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="10.5" font-weight="700">AND</text>
+          </g>
+
+          <!-- Cables hacia OR -->
+          <path d="M 387 187 L 445 187 L 445 218 L 485 218" class="${wireCls(and2, true)}" />
+          ${bitBadgeSVG(418, 172, and2, true)}
+
+          <path d="M 387 280 L 445 280 L 445 248 L 485 248" class="${wireCls(and1, true)}" />
+          ${bitBadgeSVG(418, 296, and1, true)}
+
+          <!-- PUERTA OR (Cout) -->
+          <g transform="translate(480, 203)">
+            <path d="M 0 0 Q 16 30 0 60 Q 46 60 74 30 Q 46 0 0 0 Z" class="gate-body ${cout ? 'gate-carry-active' : ''}" />
+            <text x="34" y="34" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="11.5" font-weight="700">OR</text>
+          </g>
+
+          <!-- SALIDA Cout -->
+          <path d="M 554 233 L 615 233" class="${wireCls(cout, true)}" />
+          ${bitBadgeSVG(630, 233, cout, true)}
+          <text x="652" y="231" fill="#fbbf24" font-family="JetBrains Mono" font-size="13" font-weight="700">Cout</text>
+          <text x="652" y="246" fill="#94a3b8" font-family="Inter" font-size="10">Acarreo salida</text>
+        </svg>
+      `;
+    }
+
+    // SVG 3: SUMADOR DE 4 BITS (RIPPLE-CARRY ADDER)
+    function buildRippleAdderSVG(res) {
+      // Dibujamos los 4 bloques de derecha (Bit 0, LSB) a izquierda (Bit 3, MSB), tal como se suma en papel
+      const positions = [
+        { bitIdx: 3, x: 115 },
+        { bitIdx: 2, x: 265 },
+        { bitIdx: 1, x: 415 },
+        { bitIdx: 0, x: 565 }
+      ];
+
+      let blocksHTML = '';
+
+      positions.forEach(({ bitIdx, x }) => {
+        const st = res.stages[bitIdx];
+        const isSelected = appState.selectedBitIndex === bitIdx;
+        const boxStroke = isSelected ? '#38bdf8' : (st.s || st.cout ? '#34d399' : '#334155');
+        const boxFill   = isSelected ? '#17253b' : '#161f33';
+
+        blocksHTML += `
+          <g class="cursor-pointer" onclick="selectRippleStage(${bitIdx})">
+            <!-- Entradas superiores A_i y B_i -->
+            <text x="${x + 28}" y="22" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="10">A${bitIdx}</text>
+            ${bitBadgeSVG(x + 28, 38, st.a)}
+            <line x1="${x + 28}" y1="48" x2="${x + 28}" y2="85" class="${wireCls(st.a)}" />
+
+            <text x="${x + 78}" y="22" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="10">B${bitIdx}</text>
+            ${bitBadgeSVG(x + 78, 38, st.b)}
+            <line x1="${x + 78}" y1="48" x2="${x + 78}" y2="85" class="${wireCls(st.b)}" />
+
+            <!-- Caja Full Adder -->
+            <rect x="${x}" y="85" width="106" height="92" rx="12" fill="${boxFill}" stroke="${boxStroke}" stroke-width="${isSelected ? '3' : '2'}" />
+            <text x="${x + 53}" y="112" text-anchor="middle" fill="#f8fafc" font-family="Space Grotesk" font-size="13" font-weight="700">Full Adder</text>
+            <text x="${x + 53}" y="129" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono" font-size="11" font-weight="700">Bit ${bitIdx} (2^${bitIdx})</text>
+            <text x="${x + 53}" y="162" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9.5">
+              ${st.a}+${st.b}+${st.cin} = ${st.cout}${st.s}₂
+            </text>
+
+            <!-- Salida inferior S_i -->
+            <line x1="${x + 53}" y1="177" x2="${x + 53}" y2="215" class="${wireCls(st.s)}" />
+            ${bitBadgeSVG(x + 53, 226, st.s)}
+            <text x="${x + 53}" y="250" text-anchor="middle" fill="#34d399" font-family="JetBrains Mono" font-size="11" font-weight="700">S${bitIdx}</text>
+          </g>
+        `;
+
+        // Cable de acarreo hacia la izquierda (de bitIdx hacia bitIdx+1)
+        if (bitIdx < 3) {
+          const nextX = x - 44;
+          blocksHTML += `
+            <line x1="${x}" y1="131" x2="${nextX}" y2="131" class="${wireCls(st.cout, true)}" />
+            <polygon points="${nextX + 6},126 ${nextX},131 ${nextX + 6},136" fill="${st.cout ? '#fbbf24' : '#475569'}" />
+            ${bitBadgeSVG(x - 22, 112, st.cout, true)}
+            <text x="${x - 22}" y="96" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono" font-size="9">C${bitIdx + 1}</text>
+          `;
+        }
+      });
+
+      // Cin inicial (C0 = 0 a la derecha del Bit 0)
+      blocksHTML += `
+        <line x1="705" y1="131" x2="671" y2="131" class="wire-0" />
+        ${bitBadgeSVG(718, 131, 0)}
+        <text x="718" y="114" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9.5">Cin=0</text>
+      `;
+
+      // Cout final (C4 a la izquierda del Bit 3)
+      blocksHTML += `
+        <line x1="115" y1="131" x2="56" y2="131" class="${wireCls(res.cout, true)}" />
+        <polygon points="62,126 54,131 62,136" fill="${res.cout ? '#fbbf24' : '#475569'}" />
+        ${bitBadgeSVG(40, 131, res.cout, true)}
+        <text x="40" y="112" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono" font-size="10" font-weight="700">Cout (2⁴)</text>
+      `;
+
+      return `
+        <svg viewBox="0 0 755 262" class="w-full max-w-[755px] h-auto select-none">
+          ${blocksHTML}
+        </svg>
+      `;
+    }
+
+    // --- RENDERIZADO DE INTERPRETACIÓN ARITMÉTICA INFERIOR ---
+    function renderArithmeticInterpretation() {
+      const box = document.getElementById('arithmetic-interpretation');
+
+      if (appState.mode === 'gates') {
+        const meta = GATES_INFO[appState.selectedGate];
+        box.innerHTML = `
+          <div class="flex items-start gap-3">
+            <div class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 font-mono text-xs text-amber-300 font-bold shrink-0">
+              Analogía Eléctrica
+            </div>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              ${meta.analogy}
+            </p>
+          </div>
+        `;
+      } else if (appState.mode === 'half') {
+        const { a, b, s, c } = Logic.halfAdder(appState.a, appState.b);
+        const total = a + b;
+        box.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/30 font-mono text-xs text-sky-300 font-bold">
+              Interpretación Aritmética
+            </div>
+            <div class="font-mono text-sm text-slate-200">
+              <span class="text-sky-400 font-bold">${a}</span> + <span class="text-sky-400 font-bold">${b}</span> =
+              <span class="text-amber-400 font-bold">${c}</span><span class="text-emerald-400 font-bold">${s}</span><sub>2</sub>
+              <span class="text-slate-400 text-xs ml-2">(en decimal: <strong class="text-white">${total}</strong>)</span>
+            </div>
+          </div>
+          <div class="text-[11px] font-mono text-slate-400">
+            Peso: <span class="text-amber-400">C·2¹</span> + <span class="text-emerald-400">S·2⁰</span> = ${c*2} + ${s} = ${total}
+          </div>
+        `;
+      } else if (appState.mode === 'full') {
+        const { a, b, cin, s, cout } = Logic.fullAdder(appState.a, appState.b, appState.cin);
+        const total = a + b + cin;
+        box.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/30 font-mono text-xs text-sky-300 font-bold">
+              Interpretación Aritmética
+            </div>
+            <div class="font-mono text-sm text-slate-200">
+              <span class="text-sky-400 font-bold">${a}</span> + <span class="text-sky-400 font-bold">${b}</span> + <span class="text-amber-400 font-bold">${cin}</span> =
+              <span class="text-amber-400 font-bold">${cout}</span><span class="text-emerald-400 font-bold">${s}</span><sub>2</sub>
+              <span class="text-slate-400 text-xs ml-2">(en decimal: <strong class="text-white">${total}</strong>)</span>
+            </div>
+          </div>
+          <div class="text-[11px] font-mono text-slate-400">
+            Peso: <span class="text-amber-400">Cout·2¹</span> + <span class="text-emerald-400">S·2⁰</span> = ${cout*2} + ${s} = ${total}
+          </div>
+        `;
+      } else {
+        const res = Logic.rippleAdder4(appState.bitsA, appState.bitsB);
+        const binA = [...appState.bitsA].reverse().join('');
+        const binB = [...appState.bitsB].reverse().join('');
+        const binS = [...res.sum4].reverse().join('');
+
+        box.innerHTML = `
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 font-mono text-xs text-emerald-300 font-bold">
+              Suma Entera 4 bits
+            </div>
+            <div class="font-mono text-sm text-slate-200">
+              <span class="text-sky-300">${binA}<sub>2</sub></span> (${res.decA}) +
+              <span class="text-sky-300">${binB}<sub>2</sub></span> (${res.decB}) =
+              <span class="text-amber-400 font-bold">${res.cout}</span><span class="text-emerald-400 font-bold">${binS}<sub>2</sub></span>
+              <span class="ml-1.5 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Decimal: ${res.decTotal}</span>
+            </div>
+          </div>
+          ${res.cout === 1
+            ? '<span class="text-[11px] font-mono text-amber-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Cout = 1 (Desbordamiento en 4 bits / Bit 2⁴ activo)</span>'
+            : '<span class="text-[11px] font-mono text-slate-400">Sin desbordamiento (Cout = 0)</span>'}
+        `;
+      }
+    }
+
+    // --- RENDERIZADO DE ECUACIONES DE ÁLGEBRA DE BOOLE ---
+    function renderBooleanEquations() {
+      const box = document.getElementById('boolean-equations-box');
+
+      if (appState.mode === 'gates') {
+        const meta = GATES_INFO[appState.selectedGate];
+        const out = meta.inputs === 1 ? meta.evalFn(appState.a) : meta.evalFn(appState.a, appState.b);
+        const evalStr = meta.inputs === 1
+          ? `Para A = ${appState.a}  →  Y = <strong class="text-emerald-400 text-base">${out}</strong>`
+          : `Para A = ${appState.a}, B = ${appState.b}  →  Y = <strong class="text-emerald-400 text-base">${out}</strong>`;
+
+        box.innerHTML = `
+          <div class="bg-lab-bg p-3 rounded-xl border border-lab-border">
+            <div class="text-[11px] text-sky-400 font-bold mb-1">${meta.name}</div>
+            <div class="text-white font-bold text-sm sm:text-base">${meta.expr}</div>
+            <p class="text-xs text-slate-400 font-sans mt-1 leading-relaxed">${meta.summary}</p>
+            <div class="mt-2 pt-2 border-t border-lab-border/70 text-xs text-slate-200">
+              Evaluación actual: ${evalStr}
+            </div>
+          </div>
+
+          <div class="bg-lab-bg p-3 rounded-xl border border-lab-border">
+            <div class="text-[11px] text-purple-400 font-bold mb-1">Propiedad / Ley Booleana: ${meta.lawTitle}</div>
+            <div class="text-slate-200 text-xs sm:text-sm">${meta.lawFormula}</div>
+          </div>
+
+          <div class="bg-emerald-950/20 p-3 rounded-xl border border-emerald-500/30 text-xs font-sans text-slate-300 leading-relaxed">
+            <span class="text-emerald-400 font-bold block mb-0.5">Conexión con la Aritmética del Procesador:</span>
+            ${meta.didacticNote}
+          </div>
+        `;
+      } else if (appState.mode === 'half') {
+        const { a, b, s, c } = Logic.halfAdder(appState.a, appState.b);
+        const notA = Logic.NOT(a);
+        const notB = Logic.NOT(b);
+        box.innerHTML = `
+          <div class="bg-lab-bg p-3 rounded-xl border border-lab-border">
+            <div class="text-[11px] text-emerald-400 font-bold mb-1">1. Función Suma (Disyunción Exclusiva — XOR):</div>
+            <div class="text-slate-200">S = A ⊕ B = (A · ¬B) + (¬A · B)</div>
+            <div class="mt-1.5 pt-1.5 border-t border-lab-border/70 text-xs text-slate-300">
+              Evaluación: S = ${a} ⊕ ${b} = (${a}·${notB}) + (${notA}·${b}) = <strong class="text-emerald-400 text-sm">${s}</strong>
+            </div>
+          </div>
+
+          <div class="bg-lab-bg p-3 rounded-xl border border-lab-border">
+            <div class="text-[11px] text-amber-400 font-bold mb-1">2. Función Acarreo (Conjunción Lógica — AND):</div>
+            <div class="text-slate-200">C = A · B</div>
+            <div class="mt-1.5 pt-1.5 border-t border-lab-border/70 text-xs text-slate-300">
+              Evaluación: C = ${a} · ${b} = <strong class="text-amber-400 text-sm">${c}</strong>
+            </div>
+          </div>
+        `;
+      } else {
+        // En modo Full Adder o en etapa seleccionada del Ripple-Carry
+        let a = appState.a, b = appState.b, cin = appState.cin, stageTitle = '';
+        if (appState.mode === 'ripple') {
+          const res = Logic.rippleAdder4(appState.bitsA, appState.bitsB);
+          const st = res.stages[appState.selectedBitIndex];
+          a = st.a; b = st.b; cin = st.cin;
+          stageTitle = `<div class="text-[11px] text-sky-400 font-bold mb-2">Inspeccionando etapa seleccionada: Bit ${st.index} (2<sup>${st.index}</sup>)</div>`;
+        }
+        const { xor1, s, and1, and2, cout } = Logic.fullAdder(a, b, cin);
+
+        box.innerHTML = `
+          ${stageTitle}
+          <div class="bg-lab-bg p-3 rounded-xl border border-lab-border">
+            <div class="text-[11px] text-emerald-400 font-bold mb-1">1. Función Suma (Doble XOR):</div>
+            <div class="text-slate-200">S = A ⊕ B ⊕ Cin</div>
+            <div class="mt-1.5 pt-1.5 border-t border-lab-border/70 text-xs text-slate-300">
+              Evaluación: S = (${a} ⊕ ${b}) ⊕ ${cin} = ${xor1} ⊕ ${cin} = <strong class="text-emerald-400 text-sm">${s}</strong>
+            </div>
+          </div>
+
+          <div class="bg-lab-bg p-3 rounded-xl border border-lab-border">
+            <div class="text-[11px] text-amber-400 font-bold mb-1">2. Función Acarreo de Salida (Generado + Propagado):</div>
+            <div class="text-slate-200">Cout = (A · B) + (Cin · (A ⊕ B))</div>
+            <div class="mt-1.5 pt-1.5 border-t border-lab-border/70 text-xs text-slate-300">
+              Evaluación: Cout = (${a}·${b}) + (${cin}·${xor1}) = ${and1} + ${and2} = <strong class="text-amber-400 text-sm">${cout}</strong>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // --- RENDERIZADO DE TABLA DE VERDAD INTERACTIVA ---
+    function renderTruthTable() {
+      const table = document.getElementById('truth-table');
+      const title = document.getElementById('truth-table-title');
+
+      if (appState.mode === 'gates') {
+        const gKey = appState.selectedGate;
+        const meta = GATES_INFO[gKey];
+        title.textContent = `Tabla de Verdad — Puerta ${gKey}`;
+
+        if (meta.inputs === 1) {
+          const rows = [0, 1];
+          table.innerHTML = `
+            <thead>
+              <tr class="bg-lab-card text-slate-300 border-b border-lab-border text-[11px]">
+                <th class="py-2 px-4">Entrada A</th>
+                <th class="py-2 px-4 text-emerald-400">Salida Y = ¬A</th>
+                <th class="py-2 px-4 text-slate-400">Estado</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-lab-border/60">
+              ${rows.map(ra => {
+                const out = meta.evalFn(ra);
+                const isActive = appState.a === ra;
+                const rowCls = isActive
+                  ? 'bg-sky-500/20 text-white font-bold'
+                  : 'hover:bg-lab-card/70 text-slate-300 cursor-pointer';
+                return `
+                  <tr onclick="setInputsFromTable(${ra}, ${appState.b}, 0)" class="${rowCls} transition-colors">
+                    <td class="py-2.5 px-4">${ra}</td>
+                    <td class="py-2.5 px-4 ${out ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${out}</td>
+                    <td class="py-2.5 px-4 text-slate-400 text-[11px]">${out ? 'Activo (5V)' : 'Inactivo (0V)'}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          `;
+        } else {
+          const rows = [[0, 0], [0, 1], [1, 0], [1, 1]];
+          table.innerHTML = `
+            <thead>
+              <tr class="bg-lab-card text-slate-300 border-b border-lab-border text-[11px]">
+                <th class="py-2 px-3">A</th>
+                <th class="py-2 px-3">B</th>
+                <th class="py-2 px-3 text-emerald-400">Salida Y (${gKey})</th>
+                <th class="py-2 px-3 text-slate-400">Estado</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-lab-border/60">
+              ${rows.map(([ra, rb]) => {
+                const out = meta.evalFn(ra, rb);
+                const isActive = (appState.a === ra && appState.b === rb);
+                const rowCls = isActive
+                  ? 'bg-sky-500/20 text-white font-bold'
+                  : 'hover:bg-lab-card/70 text-slate-300 cursor-pointer';
+                return `
+                  <tr onclick="setInputsFromTable(${ra}, ${rb}, 0)" class="${rowCls} transition-colors">
+                    <td class="py-2 px-3">${ra}</td>
+                    <td class="py-2 px-3">${rb}</td>
+                    <td class="py-2 px-3 ${out ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${out}</td>
+                    <td class="py-2 px-3 text-slate-400 text-[11px]">${out ? 'Activo (5V)' : 'Inactivo (0V)'}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          `;
+        }
+      } else if (appState.mode === 'half') {
+        title.textContent = 'Tabla de Verdad — Semisumador (4 combinaciones)';
+        const rows = [
+          [0, 0], [0, 1], [1, 0], [1, 1]
+        ];
+        table.innerHTML = `
+          <thead>
+            <tr class="bg-lab-card text-slate-300 border-b border-lab-border text-[11px]">
+              <th class="py-2 px-3">A</th>
+              <th class="py-2 px-3">B</th>
+              <th class="py-2 px-3 text-amber-400">C (A · B)</th>
+              <th class="py-2 px-3 text-emerald-400">S (A ⊕ B)</th>
+              <th class="py-2 px-3 text-slate-400">Suma Dec</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-lab-border/60">
+            ${rows.map(([ra, rb]) => {
+              const { s, c } = Logic.halfAdder(ra, rb);
+              const isActive = (appState.a === ra && appState.b === rb);
+              const rowCls = isActive
+                ? 'bg-sky-500/20 text-white font-bold'
+                : 'hover:bg-lab-card/70 text-slate-300 cursor-pointer';
+              return `
+                <tr onclick="setInputsFromTable(${ra}, ${rb}, 0)" class="${rowCls} transition-colors">
+                  <td class="py-2 px-3">${ra}</td>
+                  <td class="py-2 px-3">${rb}</td>
+                  <td class="py-2 px-3 ${c ? 'text-amber-400 font-bold' : 'text-slate-500'}">${c}</td>
+                  <td class="py-2 px-3 ${s ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${s}</td>
+                  <td class="py-2 px-3 text-slate-400">${ra + rb}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        `;
+      } else {
+        // Tanto en Full Adder como en etapa seleccionada del Sumador de 4 bits mostramos las 8 filas del Full Adder
+        let activeA = appState.a, activeB = appState.b, activeCin = appState.cin;
+        if (appState.mode === 'ripple') {
+          const res = Logic.rippleAdder4(appState.bitsA, appState.bitsB);
+          const st = res.stages[appState.selectedBitIndex];
+          activeA = st.a; activeB = st.b; activeCin = st.cin;
+          title.textContent = `Tabla de Verdad — Full Adder (Bit ${st.index})`;
+        } else {
+          title.textContent = 'Tabla de Verdad — Sumador Completo (8 combinaciones)';
+        }
+
+        const rows = [
+          [0,0,0], [0,0,1], [0,1,0], [0,1,1],
+          [1,0,0], [1,0,1], [1,1,0], [1,1,1]
+        ];
+
+        table.innerHTML = `
+          <thead>
+            <tr class="bg-lab-card text-slate-300 border-b border-lab-border text-[11px]">
+              <th class="py-1.5 px-2.5">A</th>
+              <th class="py-1.5 px-2.5">B</th>
+              <th class="py-1.5 px-2.5 text-amber-300">Cin</th>
+              <th class="py-1.5 px-2.5 text-amber-400">Cout</th>
+              <th class="py-1.5 px-2.5 text-emerald-400">S</th>
+              <th class="py-1.5 px-2.5 text-slate-400">Dec</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-lab-border/60">
+            ${rows.map(([ra, rb, rcin]) => {
+              const { s, cout } = Logic.fullAdder(ra, rb, rcin);
+              const isActive = (activeA === ra && activeB === rb && activeCin === rcin);
+              const clickAttr = appState.mode === 'full' ? `onclick="setInputsFromTable(${ra}, ${rb}, ${rcin})"` : '';
+              const rowCls = isActive
+                ? 'bg-sky-500/20 text-white font-bold'
+                : (appState.mode === 'full' ? 'hover:bg-lab-card/70 text-slate-300 cursor-pointer' : 'text-slate-400');
+              return `
+                <tr ${clickAttr} class="${rowCls} transition-colors">
+                  <td class="py-1.5 px-2.5">${ra}</td>
+                  <td class="py-1.5 px-2.5">${rb}</td>
+                  <td class="py-1.5 px-2.5">${rcin}</td>
+                  <td class="py-1.5 px-2.5 ${cout ? 'text-amber-400 font-bold' : 'text-slate-500'}">${cout}</td>
+                  <td class="py-1.5 px-2.5 ${s ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${s}</td>
+                  <td class="py-1.5 px-2.5 text-slate-400">${ra + rb + rcin}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        `;
+      }
+    }
+
+    function renderAll() {
+      renderInputControls();
+      renderSchematic();
+      renderArithmeticInterpretation();
+      renderBooleanEquations();
+      renderTruthTable();
+    }
+
+    // Inicializar aplicación al cargar el DOM
+    window.addEventListener('DOMContentLoaded', () => {
+      switchMode('gates');
+    });
+  </script>
+</body>
+</html>
